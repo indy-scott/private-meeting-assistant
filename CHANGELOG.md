@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-10
+
+### Changed
+- Compose: raise the `ollama` memory limit 10G → 16G. gemma3:12b-it-qat (8.8 GB
+  weights) + 4096-token context peaks ~11-12 GB and was OOM-killed by the 10G cap
+  mid-generation (ollama 500 → job failed). 16G gives headroom; the host has ~27 GB
+  free and the worker idles ~5 GB during the LLM stage.
+
 ## [0.1.2] - 2026-12-10
 
 ### Fixed
@@ -61,7 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - No secrets in the repository; `.env` gitignored; `.env.example` documents
   keys with empty values.
 
-[Unreleased]: https://github.com/indy-scott/private-meeting-assistant/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/indy-scott/private-meeting-assistant/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/indy-scott/private-meeting-assistant/releases/tag/v0.1.3
 [0.1.2]: https://github.com/indy-scott/private-meeting-assistant/releases/tag/v0.1.2
 [0.1.1]: https://github.com/indy-scott/private-meeting-assistant/releases/tag/v0.1.1
 [0.1.0]: https://github.com/indy-scott/private-meeting-assistant/releases/tag/v0.1.0

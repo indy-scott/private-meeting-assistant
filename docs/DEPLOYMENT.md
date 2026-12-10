@@ -53,7 +53,7 @@ Default `brain/docker-compose.yml` limits:
 |---|---|---|---|
 | app | 1 | 1 GB | FastAPI + UI, light |
 | worker | 6 | 12 GB | Whisper + diarization peak |
-| ollama | 4 | 10 GB | Gemma 12B Q4 ≈ 8 GB resident |
+| ollama | 4 | 16 GB | Gemma 12B Q4 ≈ 8.8 GB weights + ~1-2 GB KV cache; 10G was OOM-killed mid-generation |
 
 On smaller hosts, reduce the limits and switch models:
 

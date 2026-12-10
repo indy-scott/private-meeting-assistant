@@ -3,4 +3,4 @@
 Bump this (and CHANGELOG.md + a git tag) on every release. See the
 Versioning section of README.md.
 """
-__version__ = "0.1.2"
+__version__ = "0.1.3"
