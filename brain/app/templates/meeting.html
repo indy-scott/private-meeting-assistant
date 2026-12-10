@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>meeting — meeting-brain</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1><a href="/" class="back">← meetings</a></h1>
+  <span class="sub" id="meeting-id">/{{ meeting_id }}</span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Status</h2>
+    <p id="status-line" class="status">loading…</p>
+  </section>
+
+  <section class="card" id="attendees-card">
+    <h2>Attendees</h2>
+    <p class="hint">One name per line. Used to map speakers → people and to resolve action-item owners.</p>
+    <textarea id="attendees" rows="4" placeholder="Scott&#10;Mike"></textarea>
+    <button id="save-attendees">Save attendees</button>
+    <button id="reprocess">Re-run notes</button>
+    <span id="attendee-status" class="status"></span>
+  </section>
+
+  <section class="card">
+    <h2>Action items</h2>
+    <table id="actions">
+      <thead><tr><th>Owner</th><th>Task</th><th>Due</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Summary</h2>
+    <p id="summary" class="summary">—</p>
+  </section>
+
+  <section class="card">
+    <h2>Transcript</h2>
+    <div id="transcript" class="transcript"></div>
+  </section>
+</main>
+
+<script>
+const MEETING_ID = "{{ meeting_id }}";
+const KEY_STORE = "mb_api_key";
+function apiKey() { return localStorage.getItem(KEY_STORE) || ""; }
+function askKey() {
+  const k = prompt("X-API-Key for this meeting-brain instance:");
+  if (k) localStorage.setItem(KEY_STORE, k.trim());
+  return apiKey();
+}
+async function api(path, opts = {}) {
+  opts.headers = Object.assign({"X-API-Key": apiKey(), "Content-Type": "application/json"}, opts.headers || {});
+  let res = await fetch(path, opts);
+  if (res.status === 401) { askKey(); res = await fetch(path, opts); }
+  return res;
+}
+function fmtTime(s) {
+  if (s == null) return "";
+  const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+  return String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0");
+}
+
+let pollTimer = null;
+async function load() {
+  try {
+    const res = await api("/api/v1/meetings/" + MEETING_ID);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const d = await res.json();
+    const m = d.meeting, job = d.job || {};
+
+    const stageLabel = job.stage ? " (" + job.stage + ")" : "";
+    document.getElementById("status-line").textContent =
+      m.status + stageLabel + (m.error ? " — " + m.error : "");
+
+    document.getElementById("attendees").value = (d.attendees || []).join("\n");
+
+    const at = document.querySelector("#actions tbody");
+    at.innerHTML = "";
+    for (const a of d.action_items || []) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + esc(a.owner || "?") + "</td><td>" + esc(a.task) + "</td><td>" + esc(a.deadline || "—") + "</td>";
+      at.appendChild(tr);
+    }
+
+    document.getElementById("summary").textContent = d.summary || "—";
+
+    const tr = document.getElementById("transcript");
+    tr.innerHTML = "";
+    for (const seg of d.transcript || []) {
+      const div = document.createElement("div");
+      div.className = "seg";
+      const spk = seg.speaker ? '<span class="spk">' + esc(seg.speaker) + "</span> " : "";
+      div.innerHTML = '<span class="ts">' + fmtTime(seg.start_s) + "</span> " + spk + esc(seg.text);
+      tr.appendChild(div);
+    }
+
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+    if (m.status !== "done" && m.status !== "failed") {
+      pollTimer = setTimeout(load, 5000);
+    }
+  } catch (e) {
+    document.getElementById("status-line").textContent = "load error: " + e.message;
+  }
+}
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
+    {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+document.getElementById("save-attendees").addEventListener("click", async () => {
+  const st = document.getElementById("attendee-status");
+  const attendees = document.getElementById("attendees").value
+    .split("\n").map(x => x.trim()).filter(Boolean);
+  try {
+    const res = await api("/api/v1/meetings/" + MEETING_ID + "/attendees", {
+      method: "POST", body: JSON.stringify({attendees})
+    });
+    st.textContent = res.ok ? "Saved." : "Save failed: HTTP " + res.status;
+  } catch (e) { st.textContent = "Save failed: " + e.message; }
+});
+
+document.getElementById("reprocess").addEventListener("click", async () => {
+  const st = document.getElementById("attendee-status");
+  st.textContent = "Re-queued…";
+  try {
+    const res = await api("/api/v1/meetings/" + MEETING_ID + "/reprocess", {method: "POST"});
+    st.textContent = res.ok ? "Re-queued. Reload in a moment." : "Failed: HTTP " + res.status;
+    if (res.ok) setTimeout(load, 2000);
+  } catch (e) { st.textContent = "Failed: " + e.message; }
+});
+
+load();
+</script>
+<footer>meeting-brain v{{ version }}</footer>
+</body>
+</html>

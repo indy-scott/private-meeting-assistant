@@ -1,0 +1,90 @@
+name: meeting-brain
+
+# LAN-only meeting-notes brain: ingest API + async transcription/diarization/
+# action-item pipeline + local LLM. No cloud, no macvlan (host uses bridge
+# networks); the app publishes a single port on the docker host's LAN IP.
+# Secrets (INGEST_API_KEY, HF_TOKEN) are injected by the Arcane GitOps sync's
+# envContent at deploy time — never baked into this file or the repo.
+
+services:
+  app:
+    build: ./app
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "${APP_PORT:-8100}:8000"
+    volumes:
+      - meeting_data:/data
+    networks:
+      - meeting_internal
+    depends_on:
+      worker:
+        condition: service_started
+      ollama:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - meeting_data:/data
+      - whisper_models:/models/whisper
+    networks:
+      - meeting_internal
+    environment:
+      - OLLAMA_HOST=${OLLAMA_HOST:-http://ollama:11434}
+    depends_on:
+      ollama:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          cpus: "6"
+          memory: 12G
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_models:/root/.ollama
+    networks:
+      - meeting_internal
+    # The ollama image has no curl/wget — use bash /dev/tcp against localhost.
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/11434 && printf \"GET /api/version HTTP/1.1\\r\\nHost: x\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 10G
+    restart: unless-stopped
+
+volumes:
+  meeting_data: {}
+  whisper_models: {}
+  ollama_models: {}
+
+networks:
+  meeting_internal:
+    driver: bridge

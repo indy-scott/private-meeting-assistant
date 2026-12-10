@@ -1,0 +1,8 @@
+# Worker deps are split so torch comes from the CPU-only index (smaller image)
+# and resemblyzer is installed without its heavy optional deps (librosa,
+# tensorboard, matplotlib) — the pipeline only uses its VoiceEncoder.
+faster-whisper>=1.0.3
+soundfile>=0.12.1
+numpy
+scipy
+scikit-learn

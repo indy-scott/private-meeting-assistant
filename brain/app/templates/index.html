@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>meeting-brain</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>meeting-brain</h1>
+  <span class="sub">private, on-prem meeting notes</span>
+</header>
+
+<main>
+  <section class="card" id="upload-card">
+    <h2>New meeting</h2>
+    <form id="upload-form">
+      <input type="file" id="audio-file" accept=".wav,audio/wav" required>
+      <button type="submit">Upload &amp; process</button>
+    </form>
+    <p id="upload-status" class="status"></p>
+  </section>
+
+  <section class="card">
+    <h2>Meetings</h2>
+    <table id="meetings">
+      <thead><tr><th>When</th><th>Status</th><th>Duration</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p id="list-status" class="status"></p>
+  </section>
+</main>
+
+<script>
+const KEY_STORE = "mb_api_key";
+function apiKey() { return localStorage.getItem(KEY_STORE) || ""; }
+function askKey() {
+  const k = prompt("X-API-Key for this meeting-brain instance:");
+  if (k) localStorage.setItem(KEY_STORE, k.trim());
+  return apiKey();
+}
+async function api(path, opts = {}) {
+  opts.headers = Object.assign({"X-API-Key": apiKey()}, opts.headers || {});
+  let res = await fetch(path, opts);
+  if (res.status === 401) { askKey(); res = await fetch(path, opts); }
+  return res;
+}
+function fmtDate(ts) { return new Date(ts * 1000).toLocaleString(); }
+function fmtDur(s) {
+  if (s == null) return "—";
+  const m = Math.floor(s / 60), sec = Math.round(s % 60);
+  return m + ":" + String(sec).padStart(2, "0");
+}
+const BADGES = {queued:"q", running:"r", transcribing:"r", diarizing:"r", llm:"r", done:"d", failed:"f"};
+
+async function refresh() {
+  const st = document.getElementById("list-status");
+  try {
+    const res = await api("/api/v1/meetings");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const rows = await res.json();
+    const tb = document.querySelector("#meetings tbody");
+    tb.innerHTML = "";
+    for (const m of rows) {
+      const tr = document.createElement("tr");
+      const badge = BADGES[m.status] || "q";
+      tr.innerHTML =
+        "<td>" + fmtDate(m.created_at) + "</td>" +
+        '<td><span class="badge ' + badge + '">' + m.status + "</span></td>" +
+        "<td>" + fmtDur(m.duration_s) + "</td>" +
+        '<td><a href="/meetings/' + m.id + '">open →</a></td>';
+      tb.appendChild(tr);
+    }
+    st.textContent = rows.length ? "" : "No meetings yet — upload a WAV above.";
+    // keep polling while anything is in flight
+    if (rows.some(m => m.status !== "done" && m.status !== "failed")) setTimeout(refresh, 4000);
+  } catch (e) {
+    st.textContent = "Could not load meetings: " + e.message;
+  }
+}
+
+document.getElementById("upload-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const st = document.getElementById("upload-status");
+  const file = document.getElementById("audio-file").files[0];
+  if (!file) return;
+  st.textContent = "Uploading " + file.name + "…";
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    const res = await api("/api/v1/recordings", {method: "POST", body: fd});
+    if (!res.ok) throw new Error("HTTP " + res.status + ": " + await res.text());
+    const j = await res.json();
+    st.textContent = "Queued (id " + j.id + "). Processing…";
+    document.getElementById("audio-file").value = "";
+    setTimeout(refresh, 1500);
+  } catch (e) {
+    st.textContent = "Upload failed: " + e.message;
+  }
+});
+
+refresh();
+</script>
+<footer>meeting-brain v{{ version }}</footer>
+</body>
+</html>
