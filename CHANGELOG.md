@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/static/style.css`, but the static files were never mounted, so the page
   rendered unstyled (CSS 404). Caught during E2E UI verification.
 
+### Security
+- Compose: published port is now `${APP_BIND_IP:-0.0.0.0}:${APP_PORT}:8000`.
+  On a multi-homed host the app was reachable on every interface; `APP_BIND_IP`
+  lets you pin it to the LAN address you want (default unchanged: 0.0.0.0).
+
 ## [0.1.3] - 2026-12-10
 
 ### Changed

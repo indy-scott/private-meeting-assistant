@@ -11,7 +11,12 @@ should not be able to read or inject your meetings.**
    all run locally (faster-whisper + Ollama). No audio, transcripts, or
    summaries are sent to any external service.
 2. **LAN-first exposure.** The stack publishes one port on the docker host.
-   It is not internet-facing by default.
+   It is not internet-facing by default. **Multi-homed caveat:** if the host
+   has several interfaces (e.g. multiple VLANs), the default `0.0.0.0` bind
+   makes the port reachable on *every* segment. Set `APP_BIND_IP` to the one
+   LAN address your recorder/phone should use, and/or add a firewall rule
+   denying the published port from untrusted VLANs. The `X-API-Key` is still
+   required regardless — binding is defense-in-depth, not the only gate.
 3. **Secrets never live in git.** See "Secret handling" below.
 4. **Least surprise.** Uploads are validated strictly; storage paths are
    generated, never user-controlled; containers have resource limits.
