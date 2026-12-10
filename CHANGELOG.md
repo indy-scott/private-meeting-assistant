@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-10
+
+### Fixed
+- App: mount the `/static` directory. The web UI templates reference
+  `/static/style.css`, but the static files were never mounted, so the page
+  rendered unstyled (CSS 404). Caught during E2E UI verification.
+
 ## [0.1.3] - 2026-12-10
 
 ### Changed
@@ -69,7 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - No secrets in the repository; `.env` gitignored; `.env.example` documents
   keys with empty values.
 
-[Unreleased]: https://github.com/indy-scott/private-meeting-assistant/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/indy-scott/private-meeting-assistant/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/indy-scott/private-meeting-assistant/releases/tag/v0.1.4
 [0.1.3]: https://github.com/indy-scott/private-meeting-assistant/releases/tag/v0.1.3
 [0.1.2]: https://github.com/indy-scott/private-meeting-assistant/releases/tag/v0.1.2
 [0.1.1]: https://github.com/indy-scott/private-meeting-assistant/releases/tag/v0.1.1
