@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-10
+
+### Fixed
+- Worker: pin `av<19` — faster-whisper 1.2.x calls `av.open(..., metadata_errors=...)`
+  which PyAV 19 removed (TypeError at transcribe time). Verified: faster-whisper
+  1.2.1 + av 18.1.1 + ctranslate2 4.9.2 transcribe correctly.
+- Worker: add `webrtcvad-wheels` + `librosa` — resemblyzer's package `__init__`
+  imports `resemblyzer.audio`, which imports webrtcvad and librosa at import
+  time; plain `webrtcvad` has no wheels and fails to compile on slim images.
+  Verified: VoiceEncoder loads and produces 256-dim embeddings.
+- Upload route: pass the generated meeting id into `db.create_meeting` (the DB
+  layer previously generated a different id internally, so the returned id,
+  stored audio filename, and DB row diverged — this also broke the worker's
+  audio lookup).
+- Compose: `env_file` entries marked `required: false` so the stack starts
+  before any `.env` exists (secrets are injected by the orchestrator).
+
+### Changed
+- Worker Dockerfile layer order: stable torch layer before the requirements
+  layer so app-dependency changes don't re-download torch.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added
@@ -31,5 +52,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - No secrets in the repository; `.env` gitignored; `.env.example` documents
   keys with empty values.
 
-[Unreleased]: https://github.com/indy-scott/private-meeting-assistant/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/indy-scott/private-meeting-assistant/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/indy-scott/private-meeting-assistant/releases/tag/v0.1.1
 [0.1.0]: https://github.com/indy-scott/private-meeting-assistant/releases/tag/v0.1.0

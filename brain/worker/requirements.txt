@@ -1,8 +1,16 @@
-# Worker deps are split so torch comes from the CPU-only index (smaller image)
-# and resemblyzer is installed without its heavy optional deps (librosa,
-# tensorboard, matplotlib) — the pipeline only uses its VoiceEncoder.
+# Runtime deps for the meeting-brain worker.
+#
+# av<19: faster-whisper 1.2.x calls av.open(..., metadata_errors="ignore");
+#        PyAV 19 removed that kwarg (TypeError at transcribe time). Pin below 19.
+av<19
 faster-whisper>=1.0.3
 soundfile>=0.12.1
 numpy
 scipy
 scikit-learn
+# resemblyzer is installed with --no-deps in the Dockerfile; these cover its
+# runtime imports (resemblyzer.audio imports webrtcvad + librosa at package
+# import time). webrtcvad-wheels ships prebuilt binaries (plain webrtcvad has
+# no wheels and fails to compile on slim images).
+librosa
+webrtcvad-wheels
