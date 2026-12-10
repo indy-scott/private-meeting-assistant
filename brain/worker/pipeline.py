@@ -92,7 +92,8 @@ def diarize_resemblyzer(audio_path: str, segments: list[dict]) -> list[tuple[flo
 
     windows = []  # (start, end, embedding|None)
     for seg in segments:
-        start, end = seg["start"], seg["end"]
+        # segments come from db.get_transcript(), which uses start_s/end_s keys
+        start, end = seg["start_s"], seg["end_s"]
         a, b = int(start * 16000), int(end * 16000)
         chunk = wav[a:b]
         if len(chunk) < int(0.4 * 16000):  # too short to fingerprint reliably
